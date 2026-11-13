@@ -10,6 +10,9 @@ chmod +x install-mirror.sh
 sudo ./install-mirror.sh
 ```
 
+Для «зеркалирования» UDP трафика вместо `install-mirror.sh` используйте скрипт
+`install-mirror-udp.sh`, который создаст правило nftables.
+
 ### Мотивация
 
 ![схема зеркала](pictures/mirror.png)
