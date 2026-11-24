@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 
+set -euo pipefail
+
 exec > >(tee install-server-rocky.log)
 exec 2>&1
 
@@ -21,6 +23,7 @@ cat <<EOF
 (3) Перенести порт для ssh.
 (4) Установить Xray (xray-core).
 (5) Установить и настроить Nginx (сайт-заглушка для XHTTP, сертификат Let's Еncrypt).
+(6) Установить Mihomo.
 EOF
 
 read variant
@@ -178,7 +181,7 @@ elif [[ $variant -eq 5 ]]; then
     fi
 
     echo "Введите секретный путь для XHTTP (должен начинаться с '/'):"
-    read -r xhttp_secret_path 
+    read -r xhttp_secret_path
     if [[ -z $xhttp_secret_path ]]; then
         xhttp_secret_path=$(openssl rand -hex 7)
     fi
@@ -293,10 +296,83 @@ EOF
             exit 1
         fi
 
+elif [[ $variant -eq 6 ]]; then
+
+    if [[ "$EUID" -ne 0 ]]; then
+        echo "Нужно быть суперпользователем или рутом для выполнения этой команды."
+        exit 1
+    fi
+
+    mihomo_version="v1.19.34"
+
+    if grep -qm1 avx2 /proc/cpuinfo && grep -qm1 bmi2 /proc/cpuinfo && grep -qm1 fma /proc/cpuinfo; then
+        arch="amd64-v3"
+    else
+        arch="amd64"
+    fi
+
+    bin="/usr/bin/mihomo"
+    config_dir="/etc/mihomo"
+
+    mkdir -p "$config_dir"
+
+    curl -fsSL "https://github.com/MetaCubeX/mihomo/releases/download/${mihomo_version}/mihomo-linux-${arch}-${mihomo_version}.gz" \
+        | gzip -d > "$bin" || { echo "ОШИБКА: скачать mihomo не получилось."; exit 1; }
+    chmod +x "$bin"
+
+    "$bin" -v
+
+    cat > /lib/systemd/system/mihomo.service <<EOF
+[Unit]
+Description=mihomo Daemon, Another Clash Kernel.
+Documentation=https://wiki.metacubex.one
+After=network.target nss-lookup.target network-online.target
+
+[Service]
+Type=simple
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_TIME CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW CAP_NET_BIND_SERVICE CAP_SYS_TIME CAP_SYS_PTRACE CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE
+ExecStart=${bin} -d ${config_dir}
+ExecReload=/bin/kill -HUP \$MAINPID
+Restart=on-failure
+RestartSec=10
+LimitNOFILE=infinity
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+    config="$config_dir/config.yaml"
+
+    if [[ ! -f "$config" ]]; then
+        cat > "$config" <<EOF
+allow-lan: false
+mode: rule
+log-level: warning
+
+listeners:
+
+rules:
+  - MATCH,DIRECT
+EOF
+        chmod 600 "$config"
+    fi
+
+    systemctl daemon-reload
+    if systemctl enable --now mihomo; then
+        cat <<EOF
+Готово!
+Скопируй свой конфиг в ${config}, и перезапусти сервис:
+  sudo systemctl restart mihomo
+EOF
+    else
+        echo "ОШИБКА! Что-то пошло не так!"
+        exit 1
+    fi
+
 else
 
-    echo "Нужно выбрать число от 0 до 5."
+    echo "Нужно выбрать число от 0 до 6."
     exit 1
 
 fi
-
