@@ -12,8 +12,6 @@ object Routing:
     "www.google.com"
   ),
   "dns" -> List(
-    "1.1.1.1",
-    "8.8.8.8",
     "cloudflare-dns.com",
     "cloudflare-ech.com",
     "one.one.one.one",
@@ -800,7 +798,12 @@ object Routing:
     "api.iplocation.net",
     "getmyip.dev",
     "ipinfo.io",
-    "ip.sb"
+    "ip.sb",
+    "ipwho.is",
+    "get.geojs.io",
+    "api.country.is",
+    "api.ipquery.io",
+    "ident.me"
   ),
   "torrent_trackers" -> List(
     "rutracker.org",
@@ -991,4 +994,3 @@ object Routing:
     "tracker.files.fm"
   )
 )
-

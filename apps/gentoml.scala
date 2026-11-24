@@ -12,6 +12,26 @@ import toml.Node.*
 import toml.Value.*
 import cats.implicits.*
 
+val clientRules: List[(List[String], List[String], List[String])] = List(
+( List("media", "dns"),
+    List("what_is_my_ip","ru","ru_blacklist"),
+    List()
+),
+( List("all"),
+    List(),
+    List()
+)
+)
+
+val serverRules: List[(List[String], List[String])] = List(
+( List("dns"),
+    List("ru", "vk", "max", "ru_blacklist", "what_is_my_ip")
+),
+( List("all"),
+    List()
+)
+)
+
 def writeFile(filename: String, content: String): Try[Unit] =
   Try {
       val writer = new FileWriter(filename)
@@ -23,7 +43,7 @@ def writeFile(filename: String, content: String): Try[Unit] =
   }
 
 @main def run(args: String*): Unit = {
-  if ((args.contains("--xhttp") || args.contains("--reality")) && args.length == 2) then {
+  if ((args.contains("--xhttp") || args.contains("--reality") || args.contains("--mieru")) && args.length == 2) then {
     val filename       = args.last
 
     if args.contains("--xhttp") then {
@@ -64,26 +84,6 @@ def writeFile(filename: String, content: String): Try[Unit] =
       val nUsers: Int = Try {
         StdIn.readLine().toInt
       }.getOrElse(10)
-
-      val clientRules: List[(List[String], List[String], List[String])] = List(
-        ( List("media", "dns"),
-          List("what_is_my_ip","ru","ru_blacklist"),
-          List()
-        ),
-        ( List("all"),
-          List(),
-          List()
-        )
-      )
-
-      val serverRules: List[(List[String], List[String])] = List(
-        ( List("dns", "ip:dns"),
-          List("ru", "vk", "max", "ru_blacklist", "what_is_my_ip")
-        ),
-        ( List("all"),
-          List()
-        )
-      )
 
       def vlessenc(): Try[(String, String)] =
         Try {
@@ -182,14 +182,89 @@ def writeFile(filename: String, content: String): Try[Unit] =
         case Failure(e) => println(s"ERROR: ${e}")
       }
 
+    } else if args.contains("--mieru") then {
+      println("Придумайте название для конфига (для GUI клиентов):")
+      val remarks: Try[String] = Try {
+        StdIn.readLine()
+      }
+      println("Введите IP-адрес сервера для подключения:")
+      val address: Try[String] = Try {
+        StdIn.readLine()
+      }
+      println("Введите диапазон портов для подключения (по умолчанию 19132-19999):")
+      val portRange: String = Try {
+        StdIn.readLine()
+      }.getOrElse("19132-19999")
+      println("Желаемое число пользователей (по умолчанию 10):")
+      val nUsers: Int = Try {
+        StdIn.readLine().toInt
+      }.getOrElse(10)
+
+      def users(n: Int): Try[List[(String, String)]] =
+        (1 to n).toList
+          .map( _ =>
+            Try {
+                val output1 = new StringBuilder
+                val exitCode1 = """openssl rand -base64 9""" ! ProcessLogger(line => output1.append(line))
+                val alpha = ('a' to 'z').mkString("")
+                val alphaupper = alpha ++ alpha.map(_.toUpper)
+                val name = output1.toString.filter(alphaupper.contains(_)).take(6)
+                val output2 = new StringBuilder
+                val exitCode2 = """openssl rand -base64 12""" ! ProcessLogger(line => output2.append(line))
+                val password = output2.toString
+                (name, password)
+            }
+          )
+          .sequence
+
+      def toml(remarks: String, address: String, portRange: String,
+        users: List[(String, String)]): Root =
+          Root(List(
+            Pair("remarks", Str(remarks)),
+            NamedTable(List("mieru"),
+              List(("address", Str(address)),
+                ("portRange", Str(portRange))))
+          )
+            ++ clientRules.map { rules =>
+              NamedArray(List("clientRules"),
+                  List(("clientProxy", Arr(rules._1.map(Str(_)))),
+                    ("clientDirect", Arr(rules._2.map(Str(_)))),
+                    ("clientBlock", Arr(rules._3.map(Str(_))))
+                    ))
+            }
+            ++ serverRules.map { rules =>
+                NamedArray(List("serverRules"),
+                  List(("serverDirect", Arr(rules._1.map(Str(_)))),
+                    ("serverBlock", Arr(rules._2.map(Str(_))))
+                    ))
+            }
+            ++ users.map { (name, password) =>
+              NamedArray(List("users"),
+                List( ("name", Str(name)),
+                      ("password", Str(password)) ))
+            }
+          )
+
+      val maybeToml: Try[Root] = for {
+        rem <- remarks
+        addr <- address
+        usrs <- users(nUsers)
+      } yield toml(rem, addr, portRange, usrs)
+
+      maybeToml.flatMap(t => writeFile(filename, generate(t))) match {
+        case Success(toml) => println(s"Ok, TOML конфигурация записана.")
+        case Failure(e) => println(s"ERROR: ${e}")
+      }
+
     } else {
       println("Don't know how to generate TOML for this type:" + args.mkString(" "))
     }
   } else {
     println("""Example:
-      |  scala-cli run ./apps/gentoml.scala -- --xhttp config.toml
+      |  scala-cli run ./apps/gentoml.scala -- --xhttp portal.toml
       |Flags:
       |  --xhttp
-      |  --reality""".stripMargin)
+      |  --reality
+      |  --mieru""".stripMargin)
   }
 }

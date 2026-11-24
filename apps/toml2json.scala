@@ -1,14 +1,15 @@
 //> using scala 3.7.4
 //> using dep "com.indoorvivants::toml:0.3.0"
-//> using file "../src/Xhttp.scala"
 //> using file "../src/Routing.scala"
+//> using file "../src/Xhttp.scala"
+//> using file "../src/Mieru.scala"
 
 import scala.util.{Try, Success, Failure}
 import scala.io.Source
 import java.io.FileWriter
 import toml.Toml.parseAs
 import toml.derivation.auto._
-import portal.{Xhttp}
+import portal.{Xhttp, Mieru}
 
 def readFile(filename: String): Try[String] =
   Try(Source.fromFile(filename).getLines.toList.reduce(_ + _))
@@ -74,8 +75,39 @@ def writeFile(filename: String, content: String): Try[Unit] =
                   writeFile(filenameTo, config.toJsonServer()) match
                     case Success(_) => println("Ok, JSON конфигурация записана.")
                     case Failure(e) => println(s"Ошибка записи файла: ${e}")
-                      
+
           }
+        else if (args.contains("--mieru")) then
+            parseAs[Mieru.Config](content) match {
+              case Left(e) =>
+                println(s"Ошибка, прочитать TOML MIERU конфиг не получилось: ${e}")
+
+              case Right(config) =>
+                if (config.users.isEmpty) then
+                  println("Ошибка: пользователи в конфиге не заданы.")
+                else
+                  if (isClient) then
+                    if (args.contains("--user")) then
+                      val nameStartingSymbols = args(args.indexWhere(_ == "--user") + 1)
+                      val namesFiltered = config.users.map(_.name).filter(_.startsWith(nameStartingSymbols))
+                      if namesFiltered.isEmpty then
+                        println(s"Ошибка: не найден пользаватель с именем, начинающимся на ${nameStartingSymbols}")
+                      else
+                        val name = namesFiltered.head
+                        writeFile(filenameTo, config.toYamlClient(name)) match
+                          case Success(_) => println("Ok, YAML конфигурация записана.")
+                          case Failure(e) => println(s"Ошибка записи файла: ${e}")
+                    else
+                      val name = config.users.map(_.name).head
+                      writeFile(filenameTo, config.toYamlClient(name)) match
+                        case Success(_) => println("Ok, YAML конфигурация записана.")
+                        case Failure(e) => println(s"Ошибка записи файла: ${e}")
+                  else
+                    writeFile(filenameTo, config.toYamlServer()) match
+                      case Success(_) => println("Ok, YAML конфигурация записана.")
+                      case Failure(e) => println(s"Ошибка записи файла: ${e}")
+
+            }
         else
           println(s"Неизвестный тип конфигурации в ${args}")
     }
