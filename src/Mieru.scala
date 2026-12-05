@@ -2,24 +2,13 @@ package portal
 
 import java.util.Base64
 import scala.collection.mutable.ListBuffer
-import Routing.routingListMap
+import Routing.{clientRules, clientProcessDirect, clientLastRule, serverRules}
 
 object Mieru:
 
   case class Mieru(
       address: String,
       portRange: String
-  )
-
-  case class ClientRule(
-      clientProxy: List[String],
-      clientDirect: List[String],
-      clientBlock: List[String]
-  )
-
-  case class ServerRule(
-      serverDirect: List[String],
-      serverBlock: List[String]
   )
 
   case class User(
@@ -45,7 +34,7 @@ object Mieru:
     LOW_ENTROPY_MASK_ROTATE_LEFT_1, LOW_ENTROPY_MASK_ROTATE_LEFT_2, LOW_ENTROPY_MASK_ROTATE_LEFT_3, LOW_ENTROPY_MASK_ROTATE_LEFT_4, LOW_ENTROPY_MASK_ROTATE_LEFT_5, LOW_ENTROPY_MASK_ROTATE_LEFT_6, LOW_ENTROPY_MASK_ROTATE_LEFT_7, LOW_ENTROPY_MASK_ROTATE_LEFT_8, LOW_ENTROPY_MASK_ROTATE_LEFT_9, LOW_ENTROPY_MASK_ROTATE_LEFT_10, LOW_ENTROPY_MASK_ROTATE_LEFT_11, LOW_ENTROPY_MASK_ROTATE_LEFT_12, LOW_ENTROPY_MASK_ROTATE_LEFT_13, LOW_ENTROPY_MASK_ROTATE_LEFT_14, LOW_ENTROPY_MASK_ROTATE_LEFT_15
 
   object Misc:
-      val ipv6 = false
+      val ipv6 = true
       // https://wiki.metacubex.one/en/config/proxies/mieru/
       val protocol = Protocol.UDP
       val mtu: Int = 1400
@@ -56,7 +45,7 @@ object Mieru:
       val lowEntropyMaskRotation = LowEntropyMaskRotation.LOW_ENTROPY_MASK_ROTATE_LEFT_11
 
   enum MihomoRule:
-    case REJECT, DIRECT, PORTAL
+    case REJECT, DIRECT, PORTAL, WARP
 
   // https://github.com/enfein/mieru/blob/main/pkg/appctl/proto/base.proto
   object Protobuf {
@@ -122,48 +111,55 @@ object Mieru:
       encodeNum((fieldNumber.toLong << 3) | 2) ++ encodeNum(payload.length) ++ payload
 
     // https://github.com/enfein/mieru/blob/main/docs/traffic-pattern.md
-    val trafficPatternString = {
+    val trafficPatternString =
       val lowEntropy =
         numField(1, modeCode(Misc.lowEntropyMode)) ++
         numField(2, rotationCode(Misc.lowEntropyMaskRotation))
       val trafficPattern = messageField(6, lowEntropy)
       Base64.getEncoder.encodeToString(trafficPattern.toArray)
-    }
+
   }
 
 
   case class Config(
       remarks: String,
       mieru: Mieru,
-      clientRules: List[ClientRule],
-      serverRules: List[ServerRule],
       users: List[User]
   ) {
 
-    def domainRuleString(routingListNames: List[String], rule: MihomoRule): String =
-      if routingListNames.contains("all") then
+    def domainRuleString(domains: Set[String], rule: MihomoRule): String =
+      if domains.contains("all") then
         s"  - MATCH,${rule}"
       else
-        routingListNames
-          .map { name =>
-            routingListMap.getOrElse(name, List())
-            .map { domain => s"  - DOMAIN-SUFFIX,${domain},${rule}"  }
-            .mkString("\n")
-          }
+        domains
+          .map { domain => s"  - DOMAIN-SUFFIX,${domain},${rule}" }
           .mkString("\n")
 
-    def clientRuleString: String =
-      clientRules.map { rule =>
-        s"""|${domainRuleString(rule.clientProxy, MihomoRule.PORTAL)}
-            |${domainRuleString(rule.clientDirect, MihomoRule.DIRECT)}
-            |${domainRuleString(rule.clientBlock, MihomoRule.REJECT)}""".stripMargin
-      }.mkString("\n")
+    val clientRuleString: String =
+      clientRules.flatMap { rule =>
+        List(domainRuleString(rule.proxy, MihomoRule.PORTAL),
+          domainRuleString(rule.direct, MihomoRule.DIRECT),
+          domainRuleString(rule.block, MihomoRule.REJECT))
+      }.filter(_.nonEmpty).mkString("\n")
 
-    def serverRuleString: String =
-      serverRules.map { rule =>
-        s"""|${domainRuleString(rule.serverDirect, MihomoRule.DIRECT)}
-            |${domainRuleString(rule.serverBlock, MihomoRule.REJECT)}""".stripMargin
-      }.mkString("\n")
+    val clientProcessRuleString: String =
+      clientProcessDirect
+        .map { process => s"  - PROCESS-NAME,${process},${MihomoRule.DIRECT}" }
+        .filter(_.nonEmpty)
+        .mkString("\n")
+
+    val clientLastRuleString: String =
+      List(domainRuleString(clientLastRule.proxy, MihomoRule.PORTAL),
+          domainRuleString(clientLastRule.direct, MihomoRule.DIRECT),
+          domainRuleString(clientLastRule.block, MihomoRule.REJECT))
+        .filter(_.nonEmpty).mkString("\n")
+
+    val serverRuleString: String =
+      serverRules.flatMap { rule =>
+        List(domainRuleString(rule.proxy, MihomoRule.WARP),
+          domainRuleString(rule.direct, MihomoRule.DIRECT),
+          domainRuleString(rule.block, MihomoRule.REJECT))
+      }.filter(_.nonEmpty).mkString("\n")
 
 
     def toYamlClient(name: String): String =
@@ -178,15 +174,44 @@ object Mieru:
       |
       |dns:
       |  enable: true
+      |  respect-rules: true
       |  ipv6: ${Misc.ipv6}
       |  default-nameserver:
       |    - 208.67.222.222
       |    - 8.8.8.8
       |    - 77.88.8.1
+      |  enhanced-mode: fake-ip
+      |  fake-ip-range: 198.18.0.1/16
       |  nameserver:
       |    - https://dns.quad9.net/dns-query
       |    - https://cloudflare-dns.com/dns-query
       |    - https://doh.opendns.com/dns-query
+      |  proxy-server-nameserver:
+      |    - https://dns.quad9.net/dns-query
+      |    - https://cloudflare-dns.com/dns-query
+      |    - https://doh.opendns.com/dns-query
+      |
+      |tun:
+      |  enable: true
+      |  stack: mips
+      |  auto-route: true
+      |  auto-redirect: true
+      |  dns-mode: hijack
+      |  dns-hijack:
+      |    - any:53
+      |    - tcp://any:53
+      |  strict-route: true
+      |
+      |sniffer:
+      |  enable: true
+      |  override-destination: false
+      |  sniff:
+      |      HTTP:
+      |        ports: [80, 8080-8880]
+      |      TLS:
+      |        ports: [443, 8443]
+      |      QUIC:
+      |        ports: [443, 8443]
       |
       |listeners:
       |  - name: local-socks
@@ -204,13 +229,14 @@ object Mieru:
       |    server: ${mieru.address}
       |    port-range: ${mieru.portRange}
       |    transport: ${Misc.protocol}
+      |    udp: true
 ${clientString}
       |    multiplexing: ${Misc.multiplexing}
       |    handshake-mode: ${Misc.handshakeMode}
       |    traffic-pattern: "${Protobuf.trafficPatternString}"
       |
       |rules:
-${clientRuleString}
+${List(clientRuleString, clientProcessRuleString, clientLastRuleString).mkString("\n")}
       |""".stripMargin
 
 

@@ -12,26 +12,6 @@ import toml.Node.*
 import toml.Value.*
 import cats.implicits.*
 
-val clientRules: List[(List[String], List[String], List[String])] = List(
-( List("media", "dns"),
-    List("what_is_my_ip","ru","ru_blacklist"),
-    List()
-),
-( List("all"),
-    List(),
-    List()
-)
-)
-
-val serverRules: List[(List[String], List[String])] = List(
-( List("dns"),
-    List("ru", "vk", "max", "ru_blacklist", "what_is_my_ip")
-),
-( List("all"),
-    List()
-)
-)
-
 def writeFile(filename: String, content: String): Try[Unit] =
   Try {
       val writer = new FileWriter(filename)

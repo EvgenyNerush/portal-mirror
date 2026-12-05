@@ -1,6 +1,6 @@
 package portal
 
-import Routing.routingListMap
+import Routing.{clientRules, clientProcessDirect, serverRules, domainSets}
 
 object Xhttp:
 
@@ -16,17 +16,6 @@ object Xhttp:
   case class Vless(
       decryption: String,
       encryption: String
-  )
-
-  case class ClientRule(
-      clientProxy: List[String],
-      clientDirect: List[String],
-      clientBlock: List[String]
-  )
-
-  case class ServerRule(
-      serverDirect: List[String],
-      serverBlock: List[String]
   )
 
   case class VlessUser(
@@ -47,8 +36,6 @@ object Xhttp:
       remarks: String,
       xhttp: Xhttp,
       vless: Vless,
-      clientRules: List[ClientRule],
-      serverRules: List[ServerRule],
       rproxyUsers: List[VlessUser] = Nil,
       users: List[VlessUser]
   ) {
@@ -190,10 +177,10 @@ object Xhttp:
     |      }
     |    }""").stripMargin
 
-    def domainString(domainListNames: List[String]): String = {
+    def domainString(domainListNames: Set[String]): String = {
       val domains  =
-        domainListNames
-          .flatMap { name => routingListMap.getOrElse(name, List()) }
+        domainListNames.toSet
+          .flatMap { name => domainSets.getOrElse(name, Set()) }
           .map( a => s"\"domain:${a}\"" )
       if domains.isEmpty then
         "\"foo.example\"" // правила не должны быть пустыми
@@ -201,7 +188,7 @@ object Xhttp:
         domains.mkString(", ")
     }
 
-    def domainRuleString(domainNames: List[String], outbound_tag: String): String =
+    def domainRuleString(domainNames: Set[String], outbound_tag: String): String =
       if domainNames.contains("all") then
     s"""|      {
       |        "type": "field",
@@ -222,9 +209,9 @@ object Xhttp:
         clientRules
           .map { rule =>
           s"""
-${domainRuleString(rule.clientProxy, "to_server")},
-${domainRuleString(rule.clientDirect, "direct")},
-${domainRuleString(rule.clientBlock, "block")}
+${domainRuleString(rule.proxy, "to_server")},
+${domainRuleString(rule.direct, "direct")},
+${domainRuleString(rule.block, "block")}
           |""".stripMargin
           }
           .mkString(",\n")
@@ -233,8 +220,8 @@ ${domainRuleString(rule.clientBlock, "block")}
         serverRules
           .map { rule =>
           s"""
-${domainRuleString(rule.serverDirect, if rproxyUsers.isEmpty then "direct" else "r-outbound")},
-${domainRuleString(rule.serverBlock, "block")}
+${domainRuleString(rule.direct, if rproxyUsers.isEmpty then "direct" else "r-outbound")},
+${domainRuleString(rule.block, "block")}
           |""".stripMargin
           }
           .mkString(",\n")
