@@ -1,7 +1,5 @@
 package portal
 
-import Routing.{clientRules, clientProcessDirect, serverRules, domainSets}
-
 object Xhttp:
 
   case class Xhttp(
@@ -18,29 +16,29 @@ object Xhttp:
       encryption: String
   )
 
-  case class VlessUser(
+  case class User(
       id: String
   )
 
-  object Misc:
-      val flow: String = "xtls-rprx-vision-udp443"
-      val alpn = List("h3", "h2")
-      val fingerprint = "chrome"
-      val xPaddingBytes = "200-800"
+  case class Misc(
+      flow: String,
+      alpn: List[String],
+      fingerprint: String,
+      xPaddingBytes: String,
       // maxConcurrency конфликтует с maxConnections; нужно выбрать только одно, другое выставив в "0"
-      val maxConcurrency = "0"
-      val maxConnections = "1-2"
-
+      maxConcurrency: String,
+      maxConnections: String,
+  )
 
   case class Config(
       remarks: String,
       xhttp: Xhttp,
       vless: Vless,
-      rproxyUsers: List[VlessUser] = Nil,
-      users: List[VlessUser]
+      rproxyUsers: List[User] = Nil,
+      users: List[User]
   ) {
 
-      def outboundString(id: String): String =
+      def outboundString(id: String, misc: Misc): String =
           (s"""|    {
     |      "tag": "to_server",
     |      "protocol": "vless",
@@ -54,7 +52,7 @@ object Xhttp:
     |                "id": "${id}",
     |                "email": "${id.take(5)}",
     |                "encryption": "${vless.encryption}",
-    |                "flow": "${Misc.flow}"
+    |                "flow": "${misc.flow}"
     |              }
     |            ]
     |          }
@@ -65,17 +63,17 @@ object Xhttp:
     |        "security": "tls",
     |        "tlsSettings": {
     |          "serverName": "${xhttp.sni}",
-    |          "alpn": [ ${Misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
-    |          "fingerprint": "${Misc.fingerprint}"
+    |          "alpn": [ ${misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
+    |          "fingerprint": "${misc.fingerprint}"
     |        },
     |        "xhttpSettings": {
     |          "path": "${xhttp.path}",
     |          "mode": "auto",
     |          "extra": {
-    |            "xPaddingBytes": "${Misc.xPaddingBytes}",
+    |            "xPaddingBytes": "${misc.xPaddingBytes}",
     |            "noGRPCHeader": true,
     |            "xmux": {
-    |              ${if (Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Misc.maxConnections}\""}
+    |              ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
     |            }""" ++
     (if xhttp.downloadAddress.isEmpty then "" else
     s""",
@@ -86,17 +84,17 @@ object Xhttp:
     |              "security": "tls",
     |              "tlsSettings": {
     |                "serverName": "${xhttp.sni}",
-    |                "alpn": [ ${Misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
-    |                "fingerprint": "${Misc.fingerprint}"
+    |                "alpn": [ ${misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
+    |                "fingerprint": "${misc.fingerprint}"
     |              },
     |              "xhttpSettings": {
     |                "path": "${xhttp.path}",
     |                "mode": "auto",
     |                "extra": {
-    |                  "xPaddingBytes": "${Misc.xPaddingBytes}",
+    |                  "xPaddingBytes": "${misc.xPaddingBytes}",
     |                  "noGRPCHeader": true,
     |                  "xmux": {
-    |                    ${if (Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Misc.maxConnections}\""}
+    |                    ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
     |                  }
     |                }
     |              }
@@ -107,7 +105,7 @@ object Xhttp:
     |      }
     |    }""").stripMargin
 
-      def rproxyOutboundString(id: String): String =
+      def rproxyOutboundString(id: String, misc: Misc): String =
           (s"""|    {
     |      "tag": "to_server",
     |      "protocol": "vless",
@@ -117,7 +115,7 @@ object Xhttp:
     |        "id": "${id}",
     |        "email": "${id.take(5)}",
     |        "encryption": "${vless.encryption}",
-    |        "flow": "${Misc.flow}",
+    |        "flow": "${misc.flow}",
     |        "reverse": {
     |          "tag": "r-inbound",
     |          "sniffing" : {
@@ -135,17 +133,17 @@ object Xhttp:
     |        "security": "tls",
     |        "tlsSettings": {
     |          "serverName": "${xhttp.sni}",
-    |          "alpn": [ ${Misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
-    |          "fingerprint": "${Misc.fingerprint}"
+    |          "alpn": [ ${misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
+    |          "fingerprint": "${misc.fingerprint}"
     |        },
     |        "xhttpSettings": {
     |          "path": "${xhttp.path}",
     |          "mode": "auto",
     |          "extra": {
-    |            "xPaddingBytes": "${Misc.xPaddingBytes}",
+    |            "xPaddingBytes": "${misc.xPaddingBytes}",
     |            "noGRPCHeader": true,
     |            "xmux": {
-    |              ${if (Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Misc.maxConnections}\""}
+    |              ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
     |            }""" ++
     (if xhttp.downloadAddress.isEmpty then "" else
     s""",
@@ -156,17 +154,17 @@ object Xhttp:
     |              "security": "tls",
     |              "tlsSettings": {
     |                "serverName": "${xhttp.sni}",
-    |                "alpn": [ ${Misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
-    |                "fingerprint": "${Misc.fingerprint}"
+    |                "alpn": [ ${misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
+    |                "fingerprint": "${misc.fingerprint}"
     |              },
     |              "xhttpSettings": {
     |                "path": "${xhttp.path}",
     |                "mode": "auto",
     |                "extra": {
-    |                  "xPaddingBytes": "${Misc.xPaddingBytes}",
+    |                  "xPaddingBytes": "${misc.xPaddingBytes}",
     |                  "noGRPCHeader": true,
     |                  "xmux": {
-    |                    ${if (Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Misc.maxConnections}\""}
+    |                    ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
     |                  }
     |                }
     |              }
@@ -177,36 +175,35 @@ object Xhttp:
     |      }
     |    }""").stripMargin
 
-    def domainString(domainListNames: Set[String]): String = {
-      val domains  =
-        domainListNames.toSet
-          .flatMap { name => domainSets.getOrElse(name, Set()) }
-          .map( a => s"\"domain:${a}\"" )
+    def domainString(domains: Set[String]): String = {
       if domains.isEmpty then
         "\"foo.example\"" // правила не должны быть пустыми
       else
-        domains.mkString(", ")
+        domains
+          .map( a => s"\"domain:${a}\"" )
+          .mkString(", ")
     }
 
-    def domainRuleString(domainNames: Set[String], outbound_tag: String): String =
-      if domainNames.contains("all") then
+    def domainRuleString(domains: Set[String], outboundTag: String): String =
+      if domains.contains("all") then
     s"""|      {
       |        "type": "field",
       |        "network": "tcp,udp",
-      |        "outboundTag": "${outbound_tag}"
+      |        "outboundTag": "${outboundTag}"
       |      }""".stripMargin
   else
     s"""|      {
       |        "type": "field",
       |        "domain": [
-      |          ${domainString(domainNames)}
+      |          ${domainString(domains)}
       |        ],
       |        "network": "tcp,udp",
-      |        "outboundTag": "${outbound_tag}"
+      |        "outboundTag": "${outboundTag}"
       |      }""".stripMargin
 
-      val clientRulesString: String =
-        clientRules
+      def clientRulesString(fullRules: Routing.Rules): String =
+        fullRules
+          .clientRules
           .map { rule =>
           s"""
 ${domainRuleString(rule.proxy, "to_server")},
@@ -216,8 +213,9 @@ ${domainRuleString(rule.block, "block")}
           }
           .mkString(",\n")
 
-      val serverRulesString: String =
-        serverRules
+      def serverRulesString(fullRules: Routing.Rules, misc: Misc): String =
+        fullRules
+          .serverRules
           .map { rule =>
           s"""
 ${domainRuleString(rule.direct, if rproxyUsers.isEmpty then "direct" else "r-outbound")},
@@ -226,7 +224,7 @@ ${domainRuleString(rule.block, "block")}
           }
           .mkString(",\n")
 
-      def toJsonClient(id: String): String =
+      def toJsonClient(id: String)(using rules: Routing.Rules, misc: Misc): String =
         s"""|{
     |  "remarks": "${remarks}",
     |  "log": {
@@ -266,7 +264,7 @@ ${domainRuleString(rule.block, "block")}
     |    }
     |  ],
     |  "outbounds": [
-${outboundString(id)},
+${outboundString(id, misc)},
     |    {
     |      "tag": "direct",
     |      "protocol": "freedom"
@@ -285,19 +283,19 @@ ${outboundString(id)},
     |        "network": "tcp,udp",
     |        "outboundTag": "block"
     |      },
-${clientRulesString}
+${clientRulesString(rules)}
     |    ]
     |  }
     |}
   """.stripMargin
 
 
-      def toJsonServer(): String =
+      def toJsonServer()(using rules: Routing.Rules, misc: Misc): String =
         val rproxyClients = rproxyUsers.map { user =>
             s"""|          {
               |            "email": "${user.id.take(5)}",
               |            "id": "${user.id}",
-              |            "flow": "${if (Misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else Misc.flow}",
+              |            "flow": "${if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow}",
               |            "reverse": {
               |              "tag": "r-outbound"
               |            }
@@ -307,7 +305,7 @@ ${clientRulesString}
             s"""|          {
               |            "email": "${user.id.take(5)}",
               |            "id": "${user.id}",
-              |            "flow": "${if (Misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else Misc.flow}"
+              |            "flow": "${if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow}"
               |          }""".stripMargin
         }.mkString(",\n")
         s"""
@@ -348,7 +346,7 @@ ${if rproxyUsers.isEmpty then clients else rproxyClients ++ ",\n" ++ clients}
     |          "path": "${xhttp.path}",
     |          "mode": "auto",
     |          "extra": {
-    |            "xPaddingBytes": "${Misc.xPaddingBytes}"
+    |            "xPaddingBytes": "${misc.xPaddingBytes}"
     |          }
     |        },
     |        "sockopt": {
@@ -392,13 +390,13 @@ ${if rproxyUsers.isEmpty then clients else rproxyClients ++ ",\n" ++ clients}
     |        ],
     |        "outboundTag": "block"
     |      },
-${serverRulesString}
+${serverRulesString(rules, misc)}
     |    ]
     |  }
     |}
   """.stripMargin
 
-      def toJsonRproxy(id: String): String =
+      def toJsonRproxy(id: String)(using misc: Misc): String =
         s"""|{
     |  "remarks": "${remarks}",
     |  "log": {
@@ -427,7 +425,7 @@ ${serverRulesString}
     |      "tag": "block",
     |      "protocol": "blackhole"
     |    },
-${rproxyOutboundString(id)}
+${rproxyOutboundString(id, misc)}
     |  ],
     |  "routing": {
     |    "domainStrategy": "AsIs",
@@ -441,5 +439,5 @@ ${rproxyOutboundString(id)}
     |  }
     |}
   """.stripMargin
-
   }
+end Xhttp

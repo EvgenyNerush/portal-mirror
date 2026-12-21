@@ -1,6 +1,23 @@
 package portal
 
 object Routing:
+  case class Rule(
+    proxy: Set[String], // списки доменов без повторов
+    direct: Set[String],
+    block: Set[String],
+  )
+
+  // сборник всех правил (для сервера и клиента)
+  case class Rules(
+    blockOnDns: Set[String], // домены, для которых DNS не будет возвращать IP
+    clientProcessDirect: Set[String], // имёна процессов в Windows и Linux, для направления их трафика напрямую
+    clientRules: List[Rule],
+    serverRules: List[Rule],
+  )
+
+  // преобразует названия сетов в список доменных имён или имён процессов
+  def extract(map: Map[String, Set[String]], keys: String*): Set[String] =
+    keys.toSet.flatMap {name => map.getOrElse(name, Set())}
 
   val domainSets = Map(
   "all" -> Set( // специальный случай
@@ -213,196 +230,39 @@ object Routing:
     "get.geojs.io",
     "api.country.is",
     "api.ipquery.io",
-    "ident.me"
+    "ident.me",
+    "ifconfig.co",
+    "dnsleaktest.com",
   ),
-  "torrent_trackers" -> Set(
+  "torrent_sites" -> Set(
     "rutracker.org",
     "rutracker.nl",
     "rutracker.net",
     "thepiratebay.org",
-    "thepiratebay.zone",
-    "pirateproxy.live",
-    "pirate-proxy.ink",
-    "pirateproxy-bay.com",
-    "tpbproxypirate.com",
-    "proxifiedpiratebay.org",
-    "ukpirate.co",
-    "mirrorbay.top",
-    "tpb.skynetcloud.site",
-    "tpb25.ukpass.co",
     "1337x.to",
-    "1337x.hashhackers.com",
-    "1337x-to.pages.dev",
-    "1337x.torrentbay.to",
-    "1337x.unblockninja.com",
-    "1337x.unblockproject.click",
-    "1337x.unbl0ck.info",
-    "eztv.lt",
-    "eztv.tf",
     "eztv.re",
-    "eztv.daytorrents.com",
-    "eztv.work",
-    "eztv.unblockninja.com",
-    "eztv.unblockit.nz",
-    "rarbg.to",
-    "rarbgproxy.org",
-    "torrentsbay.org",
-    "therarbg.com",
-    "proxyrarbg.org",
-    "rarbgaccess.org",
-    "rarbgget.org",
-    "rarbgunblock.com",
-    "rarbg.unblockninja.com",
-    "extratorrent.cc",
-    "extratorrents.ch",
-    "extratorrent.st",
-    "extratorrentsnew.xyz",
-    "extratorrent.proxyninja.org",
-    "extratorrent.proxyninja.net",
-    "extratorrent.ninjaproxy1.com",
-    "extratorrent.piratic.org",
     "yts.mx",
-    "yts-mx.my",
-    "yts.unblockit.ink",
-    "yts.rs",
-    "yts.pm",
-    "yts.mx",
-    "yts.io",
-    "kickass.to",
-    "kickass.cd",
-    "proxyindex.net",
-    "kickasstorrents.pw",
-    "thekat.info",
-    "kat.am",
-    "katcr.to",
     "zamunda.net",
-    "zamunda.ch",
-    "zamunda.se",
-    "www.bgproxy.org",
-    "bg-zamunda.net",
+  ),
+  "torrent_announce" -> Set(
     "tracker.opentrackr.org",
-    "open.demonii.com",
     "open.stealth.si",
+    "open.demonii.com",
     "exodus.desync.com",
     "explodie.org",
-    "wepzone.net",
-    "ttk2.nbaonlineservice.com",
-    "tracker2.dler.org",
-    "tracker.tryhackx.org",
-    "tracker.theoks.net",
-    "tracker.srv00.com",
     "tracker.qu.ax",
-    "tracker.hifimarket.in",
-    "tracker.fnix.net",
-    "tracker.dler.org",
+    "tracker.theoks.net",
+    "tracker.corpscorp.online",
     "tracker.bittor.pw",
     "tracker-udp.gbitt.info",
-    "t.overflow.biz",
-    "run.publictracker.xyz",
-    "retracker01-msk-virt.corbina.net",
-    "public.tracker.vraphim.com",
-    "p4p.arenabg.com",
-    "opentracker.io",
-    "open.dstud.io",
-    "martin-gebhardt.eu",
-    "ipv4announce.sktorrent.eu",
-    "evan.im",
-    "discord.heihachi.pw",
-    "d40969.acod.regrucolo.ru",
-    "bittorrent-tracker.e-n-c-r-y-p-t.net",
-    "6ahddutb1ucc3cp.ru",
-    "1c.premierzal.ru",
-    "tracker.yemekyedim.com",
-    "tracker.pmman.tech",
-    "tracker.moeblog.cn",
-    "tracker.cutie.dating",
-    "tracker.bt4g.com",
-    "t1.hloli.org",
-    "www.torrentsnipe.info",
-    "www.genesis-sp.org",
-    "wepzone.net",
-    "tracker810.xyz",
-    "tracker2.dler.org",
-    "tracker1.bt.moack.co.kr",
-    "tracker.xiaoduola.xyz",
-    "tracker.vanitycore.co",
-    "tracker.sbsub.com",
-    "tracker.renfei.net",
-    "tracker.qu.ax",
-    "tracker.mywaifu.best",
-    "tracker.moxing.party",
-    "tracker.lintk.me",
-    "tracker.ipv6tracker.org",
-    "tracker.dmcomic.org",
     "tracker.dler.org",
-    "tracker.cutie.dating",
-    "tracker.corpscorp.online",
-    "tracker.bz",
-    "tracker.bt4g.com",
-    "tracker.bt-hash.com",
-    "tracker.bittor.pw",
-    "tr.kxmp.cf",
-    "torrent.hificode.in",
-    "t.overflow.biz",
-    "shubt.net",
-    "share.hkg-fansub.info",
-    "servandroidkino.ru",
-    "seeders-paradise.org",
-    "retracker.spark-rostov.ru",
-    "public.tracker.vraphim.com",
-    "p4p.arenabg.com",
-    "open.trackerlist.xyz",
-    "home.yxgz.club",
-    "extracker.dahrkael.net",
-    "buny.uk",
-    "bt1.xxxxbt.cc",
-    "bt.poletracker.org",
-    "bittorrent-tracker.e-n-c-r-y-p-t.net",
-    "0d.kebhana.mx",
-    "0123456789nonexistent.com",
-    "udp.tracker.projectk.org",
-    "tracker.zupix.online",
-    "tracker.valete.tf",
-    "tracker.torrust-demo.com",
-    "tracker.therarbg.to",
-    "tracker.skillindia.site",
-    "tracker.plx.im",
-    "tracker.hifitechindia.com",
-    "tracker.healthcareindia.store",
-    "tracker.gmi.gd",
-    "tracker.gigantino.net",
-    "tracker.bitcoinindia.space",
-    "tr4ck3r.duckdns.org",
-    "retracker.lanta.me",
-    "ipv4.rer.lol",
-    "concen.org",
-    "bt.rer.lol",
-    "bt.rer.lol",
-    "bandito.byterunner.io",
-    "tracker.zhuqiy.top",
-    "tracker.leechshield.link",
-    "tracker.ghostchu-services.top",
-    "tracker.gcrenwp.top",
-    "tracker.aburaya.live",
-    "tr.zukizuki.org",
-    "tracker1.itzmx.com",
-    "tracker.zhuqiy.top",
-    "tracker.waaa.moe",
-    "tracker.valete.tf",
-    "tracker.tritan.gg",
-    "tracker.privateseedbox.xyz",
-    "tracker.ghostchu-services.top",
-    "tracker.darkness.services",
-    "tracker.23794.top",
-    "ipv4.rer.lol",
-    "1337.abcvg.info",
-    "tracker.btorrent.xyz",
-    "tracker.webtorrent.dev",
-    "tracker.ghostchu-services.top",
-    "tracker.files.fm",
-    "tracker.ghostchu-services.top",
-    "tracker.files.fm",
-  )
+    "tracker.tryhackx.org",
+    "tracker.torrent.eu.org",
+    "open.tracker.cl",
+    "tracker.ducks.party",
+    "tracker.nyaa.vc",
+    "tracker.t-rb.org"
+  ),
   )
 
   val processSets = Map(
@@ -421,47 +281,31 @@ object Routing:
       "1cv8c.exe",
       "1cv8s.exe",
     ),
-  )
-
-  case class Rule(
-    proxy: Set[String],
-    direct: Set[String],
-    block: Set[String],
-  )
-
-  // доменные имена из domainSets
-  def domains(keys: String*): Set[String] =
-    keys.toSet.flatMap {name => domainSets.getOrElse(name, Set())}
-
-    // имена процессов из processSets
-  def processNames(keys: String*): Set[String] =
-    keys.toSet.flatMap {name => processSets.getOrElse(name, Set())}
-
-  val clientRules: List[Rule] = List(
-    Rule( proxy = domains("observatory", "dns", "cloudflare", "media"),
-      direct = domains("whatismyip", "ru", "torrenttrackers"),
-      block = domains(),
-    )
-  )
-
-  // списки имён процессов для направления трафика напрямую
-  val clientProcessDirect: Set[String] = processNames("ruexe")
-
-  // применяется после правил с именами процессов; удобно использовать
-  // с "all" для направления всего остального трафика на прокси или напрямую
-  val clientLastRule: Rule = Rule(
-    proxy = domains("all"),
-    direct = domains(),
-    block = domains(),
-  )
-
-  val serverRules: List[Rule] = List(
-    Rule( proxy = domains("cloudflare"),
-      direct = clientRules(0).proxy -- domains("cloudflare"),
-      block = clientRules(0).direct
+    "torrents_exe" -> Set(
+      "BitTorrent.exe",
+      "btweb.exe",
+      "uTorrent.exe",
+      "utweb.exe",
+      "qbittorrent.exe",
+      "transmission-qt.exe",
+      "deluge.exe",
+      "deluged.exe",
+      "tixati.exe",
     ),
-    Rule( proxy = domains(),
-      direct = domains("all"),
-      block = domains()
-    )
+    "torrents" -> Set(
+      "btserver", // bittorrent
+      "utserver", // utorrent
+      "qbittorrent",
+      "qbittorrent-nox",
+      "transmission-gtk",
+      "transmission-qt",
+      "transmission-daemon",
+      "deluge",
+      "deluged",
+      "deluge-gtk",
+      "deluge-web",
+      "ktorrent",
+      "tixati",
+    ),
   )
+end Routing

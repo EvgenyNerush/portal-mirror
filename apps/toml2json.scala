@@ -1,8 +1,10 @@
 //> using scala 3.7.4
 //> using dep "com.indoorvivants::toml:0.3.0"
-//> using file "../src/Routing.scala"
-//> using file "../src/Xhttp.scala"
+//> using file "../src/Custom.scala"
 //> using file "../src/Mieru.scala"
+//> using file "../src/Routing.scala"
+//> using file "../src/Warp.scala"
+//> using file "../src/Xhttp.scala"
 
 import scala.util.{Try, Success, Failure}
 import scala.io.Source
@@ -10,6 +12,7 @@ import java.io.FileWriter
 import toml.Toml.parseAs
 import toml.derivation.auto._
 import portal.{Xhttp, Mieru}
+import portal.Custom.given
 
 def readFile(filename: String): Try[String] =
   Try(Source.fromFile(filename).getLines.toList.reduce(_ + _))
@@ -94,16 +97,16 @@ def writeFile(filename: String, content: String): Try[Unit] =
                         println(s"Ошибка: не найден пользаватель с именем, начинающимся на ${nameStartingSymbols}")
                       else
                         val name = namesFiltered.head
-                        writeFile(filenameTo, config.toYamlClient(name)) match
+                        writeFile(filenameTo, config.clientMihomoConfig(name)) match
                           case Success(_) => println("Ok, YAML конфигурация записана.")
                           case Failure(e) => println(s"Ошибка записи файла: ${e}")
                     else
                       val name = config.users.map(_.name).head
-                      writeFile(filenameTo, config.toYamlClient(name)) match
+                      writeFile(filenameTo, config.clientMihomoConfig(name)) match
                         case Success(_) => println("Ok, YAML конфигурация записана.")
                         case Failure(e) => println(s"Ошибка записи файла: ${e}")
                   else
-                    writeFile(filenameTo, config.toYamlServer()) match
+                    writeFile(filenameTo, config.serverMihomoConfig()) match
                       case Success(_) => println("Ok, YAML конфигурация записана.")
                       case Failure(e) => println(s"Ошибка записи файла: ${e}")
 
