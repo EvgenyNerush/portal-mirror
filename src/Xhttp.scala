@@ -27,7 +27,7 @@ object Xhttp:
       xPaddingBytes: String,
       // maxConcurrency конфликтует с maxConnections; нужно выбрать только одно, другое выставив в "0"
       maxConcurrency: String,
-      maxConnections: String,
+      maxConnections: String
   )
 
   case class Config(
@@ -38,8 +38,8 @@ object Xhttp:
       users: List[User]
   ) {
 
-      def outboundString(id: String, misc: Misc): String =
-          (s"""|    {
+    def outboundString(id: String, misc: Misc): String =
+      (s"""|    {
     |      "tag": "to_server",
     |      "protocol": "vless",
     |      "settings": {
@@ -73,10 +73,14 @@ object Xhttp:
     |            "xPaddingBytes": "${misc.xPaddingBytes}",
     |            "noGRPCHeader": true,
     |            "xmux": {
-    |              ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
+    |              ${
+          if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\""
+          else s"\"maxConnections\": \"${misc.maxConnections}\""
+        }
     |            }""" ++
-    (if xhttp.downloadAddress.isEmpty then "" else
-    s""",
+        (if xhttp.downloadAddress.isEmpty then ""
+         else
+           s""",
     |            "downloadSettings": {
     |              "address": "${xhttp.downloadAddress}",
     |              "port": ${xhttp.downloadPort},
@@ -94,19 +98,23 @@ object Xhttp:
     |                  "xPaddingBytes": "${misc.xPaddingBytes}",
     |                  "noGRPCHeader": true,
     |                  "xmux": {
-    |                    ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
+    |                    ${
+               if (misc.maxConnections == "0") then
+                 s"\"maxConcurrency\": \"${misc.maxConcurrency}\""
+               else s"\"maxConnections\": \"${misc.maxConnections}\""
+             }
     |                  }
     |                }
     |              }
     |            }""") ++
-    s"""
+        s"""
     |          }
     |        }
     |      }
     |    }""").stripMargin
 
-      def rproxyOutboundString(id: String, misc: Misc): String =
-          (s"""|    {
+    def rproxyOutboundString(id: String, misc: Misc): String =
+      (s"""|    {
     |      "tag": "to_server",
     |      "protocol": "vless",
     |      "settings": {
@@ -143,10 +151,14 @@ object Xhttp:
     |            "xPaddingBytes": "${misc.xPaddingBytes}",
     |            "noGRPCHeader": true,
     |            "xmux": {
-    |              ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
+    |              ${
+          if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\""
+          else s"\"maxConnections\": \"${misc.maxConnections}\""
+        }
     |            }""" ++
-    (if xhttp.downloadAddress.isEmpty then "" else
-    s""",
+        (if xhttp.downloadAddress.isEmpty then ""
+         else
+           s""",
     |            "downloadSettings": {
     |              "address": "${xhttp.downloadAddress}",
     |              "port": ${xhttp.downloadPort},
@@ -164,35 +176,36 @@ object Xhttp:
     |                  "xPaddingBytes": "${misc.xPaddingBytes}",
     |                  "noGRPCHeader": true,
     |                  "xmux": {
-    |                    ${if (misc.maxConnections == "0") then s"\"maxConcurrency\": \"${misc.maxConcurrency}\"" else s"\"maxConnections\": \"${misc.maxConnections}\""}
+    |                    ${
+               if (misc.maxConnections == "0") then
+                 s"\"maxConcurrency\": \"${misc.maxConcurrency}\""
+               else s"\"maxConnections\": \"${misc.maxConnections}\""
+             }
     |                  }
     |                }
     |              }
     |            }""") ++
-    s"""
+        s"""
     |          }
     |        }
     |      }
     |    }""").stripMargin
 
     def domainString(domains: Set[String]): String = {
-      if domains.isEmpty then
-        "\"foo.example\"" // правила не должны быть пустыми
+      if domains.isEmpty then "\"foo.example\"" // правила не должны быть пустыми
       else
         domains
-          .map( a => s"\"domain:${a}\"" )
+          .map(a => s"\"domain:${a}\"")
           .mkString(", ")
     }
 
     def domainRuleString(domains: Set[String], outboundTag: String): String =
-      if domains.contains("all") then
-    s"""|      {
+      if domains.contains("all") then s"""|      {
       |        "type": "field",
       |        "network": "tcp,udp",
       |        "outboundTag": "${outboundTag}"
       |      }""".stripMargin
-  else
-    s"""|      {
+      else s"""|      {
       |        "type": "field",
       |        "domain": [
       |          ${domainString(domains)}
@@ -201,31 +214,29 @@ object Xhttp:
       |        "outboundTag": "${outboundTag}"
       |      }""".stripMargin
 
-      def clientRulesString(fullRules: Routing.Rules): String =
-        fullRules
-          .clientRules
-          .map { rule =>
+    def clientRulesString(fullRules: Routing.Rules): String =
+      fullRules.clientRules
+        .map { rule =>
           s"""
 ${domainRuleString(rule.proxy, "to_server")},
 ${domainRuleString(rule.direct, "direct")},
 ${domainRuleString(rule.block, "block")}
           |""".stripMargin
-          }
-          .mkString(",\n")
+        }
+        .mkString(",\n")
 
-      def serverRulesString(fullRules: Routing.Rules, misc: Misc): String =
-        fullRules
-          .serverRules
-          .map { rule =>
+    def serverRulesString(fullRules: Routing.Rules, misc: Misc): String =
+      fullRules.serverRules
+        .map { rule =>
           s"""
 ${domainRuleString(rule.direct, if rproxyUsers.isEmpty then "direct" else "r-outbound")},
 ${domainRuleString(rule.block, "block")}
           |""".stripMargin
-          }
-          .mkString(",\n")
+        }
+        .mkString(",\n")
 
-      def toJsonClient(id: String)(using rules: Routing.Rules, misc: Misc): String =
-        s"""|{
+    def toJsonClient(id: String)(using rules: Routing.Rules, misc: Misc): String =
+      s"""|{
     |  "remarks": "${remarks}",
     |  "log": {
     |    "access": "none",
@@ -289,26 +300,33 @@ ${clientRulesString(rules)}
     |}
   """.stripMargin
 
-
-      def toJsonServer()(using rules: Routing.Rules, misc: Misc): String =
-        val rproxyClients = rproxyUsers.map { user =>
-            s"""|          {
+    def toJsonServer()(using rules: Routing.Rules, misc: Misc): String =
+      val rproxyClients = rproxyUsers
+        .map { user =>
+          s"""|          {
               |            "email": "${user.id.take(5)}",
               |            "id": "${user.id}",
-              |            "flow": "${if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow}",
+              |            "flow": "${
+               if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow
+             }",
               |            "reverse": {
               |              "tag": "r-outbound"
               |            }
               |          }""".stripMargin
-        }.mkString(",\n")
-        val clients = users.map { user =>
-            s"""|          {
+        }
+        .mkString(",\n")
+      val clients       = users
+        .map { user =>
+          s"""|          {
               |            "email": "${user.id.take(5)}",
               |            "id": "${user.id}",
-              |            "flow": "${if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow}"
+              |            "flow": "${
+               if (misc.flow == "xtls-rprx-vision-udp443") then "xtls-rprx-vision" else misc.flow
+             }"
               |          }""".stripMargin
-        }.mkString(",\n")
-        s"""
+        }
+        .mkString(",\n")
+      s"""
     |{
     |  "remarks": "${remarks}",
     |  "log": {
@@ -396,8 +414,8 @@ ${serverRulesString(rules, misc)}
     |}
   """.stripMargin
 
-      def toJsonRproxy(id: String)(using misc: Misc): String =
-        s"""|{
+    def toJsonRproxy(id: String)(using misc: Misc): String =
+      s"""|{
     |  "remarks": "${remarks}",
     |  "log": {
     |    "access": "none",

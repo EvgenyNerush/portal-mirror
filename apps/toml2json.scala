@@ -1,4 +1,4 @@
-//> using scala 3.7.4
+//> using scala 3.lts
 //> using dep "com.indoorvivants::toml:0.3.0"
 //> using file "../src/Custom.scala"
 //> using file "../src/Mieru.scala"
@@ -15,7 +15,7 @@ import portal.{Xhttp, Mieru}
 import portal.Custom.given
 
 def readFile(filename: String): Try[String] =
-  Try(Source.fromFile(filename).getLines.toList.reduce(_ + _))
+  Try(Source.fromFile(filename).getLines().toList.reduce(_ + _))
 
 def writeFile(filename: String, content: String): Try[Unit] =
   Try {
