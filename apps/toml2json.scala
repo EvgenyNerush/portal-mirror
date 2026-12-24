@@ -28,9 +28,9 @@ def writeFile(filename: String, content: String): Try[Unit] =
   }
 
 @main def run(args: String*): Unit = {
-  if ((args.contains("--client") || args.contains("--server"))
-    && args.length == 4 + (if (args.contains("--user")) then 2 else 0)) then {
-    val isClient = args.contains("--client")
+  if ((args.contains("--client") || args.contains("--server") || args.contains("--user"))
+    && args.length == 3 + (if (args.contains("--user")) then 1 else 0)) then {
+    val isClient = args.contains("--client") || args.contains("--user")
     val filenameFrom       = args(args.length - 2)
     val filenameTo       = args(args.length - 1)
 
@@ -39,9 +39,7 @@ def writeFile(filename: String, content: String): Try[Unit] =
         println(s"Не могу прочитать $filenameFrom: ${e.getMessage}")
 
       case Success(content) =>
-        if (args.contains("--reality")) then
-          println("TODO, пока не поддерживается.")
-        else if (args.contains("--xhttp")) then
+        if (parseAs[Xhttp.Config](content).isRight) then
           parseAs[Xhttp.Config](content) match {
             case Left(e) =>
               println(s"Ошибка, прочитать TOML XHTTP конфиг не получилось: ${e}")
@@ -80,7 +78,7 @@ def writeFile(filename: String, content: String): Try[Unit] =
                     case Failure(e) => println(s"Ошибка записи файла: ${e}")
 
           }
-        else if (args.contains("--mieru")) then
+        else if (parseAs[Mieru.Config](content).isRight) then
             parseAs[Mieru.Config](content) match {
               case Left(e) =>
                 println(s"Ошибка, прочитать TOML MIERU конфиг не получилось: ${e}")
@@ -94,7 +92,7 @@ def writeFile(filename: String, content: String): Try[Unit] =
                       val nameStartingSymbols = args(args.indexWhere(_ == "--user") + 1)
                       val namesFiltered = config.users.map(_.name).filter(_.startsWith(nameStartingSymbols))
                       if namesFiltered.isEmpty then
-                        println(s"Ошибка: не найден пользаватель с именем, начинающимся на ${nameStartingSymbols}")
+                        println(s"Внимание: не найден пользаватель с именем, начинающимся на ${nameStartingSymbols}")
                       else
                         val name = namesFiltered.head
                         writeFile(filenameTo, config.clientMihomoConfig(name)) match
@@ -112,15 +110,15 @@ def writeFile(filename: String, content: String): Try[Unit] =
 
             }
         else
-          println(s"Неизвестный тип конфигурации в ${args}")
+          println(s"ERROR: ошибка при чтении TOML - неизвестный тип протокола!")
     }
   } else {
-    println("""Пример:
-      |  scala-cli run ./apps/toml2json.scala -- --xhttp --client config.toml config.json
-      |  scala-cli run ./apps/toml2json.scala -- --xhttp --client --user e3fbb config.toml config.json
+    println("""Примеры:
+      |  scala-cli run ./apps/toml2json.scala -- --client portal-config.toml mihomo-config.yaml
+      |  scala-cli run ./apps/toml2json.scala -- --server config.toml config.yaml
+      |  scala-cli run ./apps/toml2json.scala -- --user e3fbb config.toml config.json
+      |Протокол (xhttp, mieru) определяется автоматически.
       |Флаги:
-      |  --xhttp
-      |  --reality
       |  --client
       |  --server
       |  --user id_starting_symbols""".stripMargin)

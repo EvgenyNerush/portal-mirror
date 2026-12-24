@@ -27,10 +27,10 @@ printf 'mieru\n1.2.3.4\n19132-19999\n2\n' \
 
 echo -e "\n**** 2) TOML -> JSON (xray) / YAML (mihomo), server & client ****"
 
-scala-cli run apps/toml2json.scala -- --xhttp --server $tmp_dir/portal-xhttp.toml $tmp_dir/xray-server.json
-scala-cli run apps/toml2json.scala -- --xhttp --client $tmp_dir/portal-xhttp.toml $tmp_dir/xray-client.json
-scala-cli run apps/toml2json.scala -- --mieru --server $tmp_dir/portal-mieru.toml $tmp_dir/mihomo-server.yaml
-scala-cli run apps/toml2json.scala -- --mieru --client $tmp_dir/portal-mieru.toml $tmp_dir/mihomo-client.yaml
+scala-cli run apps/toml2json.scala -- --server $tmp_dir/portal-xhttp.toml $tmp_dir/xray-server.json
+scala-cli run apps/toml2json.scala -- --client $tmp_dir/portal-xhttp.toml $tmp_dir/xray-client.json
+scala-cli run apps/toml2json.scala -- --server $tmp_dir/portal-mieru.toml $tmp_dir/mihomo-server.yaml
+scala-cli run apps/toml2json.scala -- --user x $tmp_dir/portal-mieru.toml $tmp_dir/mihomo-client.yaml
 
 # достаём первый id из [[rproxyUsers]]
 rproxy_id="$(awk '
@@ -41,9 +41,9 @@ rproxy_id="$(awk '
 if [[ -z "$rproxy_id" ]]; then
     echo "ERROR: ошибка в конфигурации - не нашёл id rproxy-пользователя в $tmp_dir/portal-xhttp-rproxy.toml" >&2
 else
-    scala-cli run apps/toml2json.scala -- --xhttp --server $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy-server.json
-    scala-cli run apps/toml2json.scala -- --xhttp --client $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy-client.json
-    scala-cli run apps/toml2json.scala -- --xhttp --client --user "$rproxy_id" $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy.json
+    scala-cli run apps/toml2json.scala -- --server $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy-server.json
+    scala-cli run apps/toml2json.scala -- --client $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy-client.json
+    scala-cli run apps/toml2json.scala -- --user "$rproxy_id" $tmp_dir/portal-xhttp-rproxy.toml $tmp_dir/xray-rproxy.json
 fi
 
 
