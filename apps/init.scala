@@ -238,7 +238,7 @@ def writeFile(filename: String, content: String): Try[Unit] =
     }
   } else {
     println("""Example:
-      |  scala-cli run ./apps/gentoml.scala -- --xhttp portal.toml
+      |  scala-cli run ./apps/gentoml.scala -- --xhttp portal-config.toml
       |Flags:
       |  --xhttp
       |  --reality

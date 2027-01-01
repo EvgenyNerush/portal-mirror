@@ -1,7 +1,10 @@
-//> using scala 3.7.4
+//> using scala 3.lts
 //> using dep "com.indoorvivants::toml:0.3.0"
-//> using file "../src/Xhttp.scala"
+//> using file "../src/Custom.scala"
+//> using file "../src/Mieru.scala"
 //> using file "../src/Routing.scala"
+//> using file "../src/Warp.scala"
+//> using file "../src/Xhttp.scala"
 
 import scala.util.{Try, Success, Failure}
 import scala.io.Source
@@ -10,7 +13,8 @@ import java.nio.charset.StandardCharsets
 import java.net.URLEncoder
 import toml.Toml.parseAs
 import toml.derivation.auto._
-import portal.{Xhttp}
+import portal.Xhttp
+import portal.Custom.given
 
 def readFile(filename: String): Try[String] =
   Try(Source.fromFile(filename).mkString)
@@ -39,21 +43,19 @@ def toUriEncoded(input: String): String =
         println(s"Не могу прочитать $filenameFrom: ${e.getMessage}")
 
       case Success(content) =>
-        if args.contains("--vless") then {
-          println("TODO. Пока не поддерживается.")
-        } else if args.contains("--xhttp") then {
+        if args.contains("--xhttp") then {
           parseAs[Xhttp.Config](content) match {
             case Left(e) =>
               println(s"Не удалось прочитать TOML XHTTP конфигурацию: ${e}")
 
             case Right(config) =>
               val remarks = toUriEncoded(config.remarks)
-              val alpn = toUriEncoded(Xhttp.Misc.alpn.mkString(","))
+              val alpn = toUriEncoded(xhttpMisc.alpn.mkString(","))
               val extra = toUriEncoded(
-                (s"""{ "xPaddingBytes": "${Xhttp.Misc.xPaddingBytes}",
+                (s"""{ "xPaddingBytes": "${xhttpMisc.xPaddingBytes}",
                    |   "noGRPCHeader": true,
                    |   "xmux": {
-                   |     ${if (Xhttp.Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Xhttp.Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Xhttp.Misc.maxConnections}\""}
+                   |     ${if (xhttpMisc.maxConnections == "0") then s"\"maxConcurrency\": \"${xhttpMisc.maxConcurrency}\"" else s"\"maxConnections\": \"${xhttpMisc.maxConnections}\""}
                    |   }""" ++
                 (if config.xhttp.downloadAddress.isEmpty then "" else
                 s""",
@@ -64,17 +66,17 @@ def toUriEncoded(input: String): String =
                    |     "security": "tls",
                    |     "tlsSettings": {
                    |       "serverName": "${config.xhttp.sni}",
-                   |       "alpn": [ ${Xhttp.Misc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
-                   |       "fingerprint": "${Xhttp.Misc.fingerprint}"
+                   |       "alpn": [ ${xhttpMisc.alpn.map(x => s"\"${x}\"").mkString(", ")} ],
+                   |       "fingerprint": "${xhttpMisc.fingerprint}"
                    |     },
                    |     "xhttpSettings": {
                    |       "path": "${config.xhttp.path}",
                    |       "mode": "auto",
                    |       "extra": {
-                   |         "xPaddingBytes": "${Xhttp.Misc.xPaddingBytes}",
+                   |         "xPaddingBytes": "${xhttpMisc.xPaddingBytes}",
                    |         "noGRPCHeader": true,
                    |         "xmux": {
-                   |           ${if (Xhttp.Misc.maxConnections == "0") then s"\"maxConcurrency\": \"${Xhttp.Misc.maxConcurrency}\"" else s"\"maxConnections\": \"${Xhttp.Misc.maxConnections}\""}
+                   |           ${if (xhttpMisc.maxConnections == "0") then s"\"maxConcurrency\": \"${xhttpMisc.maxConcurrency}\"" else s"\"maxConnections\": \"${xhttpMisc.maxConnections}\""}
                    |         }
                    |       }
                    |     }
@@ -84,8 +86,8 @@ def toUriEncoded(input: String): String =
               )
               val users =
                 if (args.contains("--user")) then
-                    val id_starting_symbols = args(args.indexWhere(_ == "--user") + 1)
-                    val usersFiltered = config.users.filter(_.id.startsWith(id_starting_symbols))
+                    val id_starting_symbols = args(args.indexWhere(_ == "--user") + 1).toLowerCase()
+                    val usersFiltered = config.users.filter(_.id.toLowerCase().startsWith(id_starting_symbols))
                     if usersFiltered.isEmpty then
                       println(s"Внимание, не найден пользаватель с идентификатором ${id_starting_symbols}..!")
                     usersFiltered
@@ -93,7 +95,7 @@ def toUriEncoded(input: String): String =
                     config.users
               val uris = users
                 .map { user =>
-                  s"vless://${user.id}@${config.xhttp.address}:${config.xhttp.port}?mode=auto&path=%2F${config.xhttp.path.tail}&security=tls&alpn=${alpn}&encryption=${config.vless.encryption}&extra=${extra}&insecure=0&fp=${Xhttp.Misc.fingerprint}&type=xhttp&allowInsecure=0&flow=xtls-rprx-vision-udp443&sni=${config.xhttp.sni}#${remarks}"
+                  s"vless://${user.id}@${config.xhttp.address}:${config.xhttp.port}?mode=auto&path=%2F${config.xhttp.path.tail}&security=tls&alpn=${alpn}&encryption=${config.vless.encryption}&extra=${extra}&insecure=0&fp=${xhttpMisc.fingerprint}&type=xhttp&allowInsecure=0&flow=xtls-rprx-vision-udp443&sni=${config.xhttp.sni}#${remarks}"
                 }
               writeFile(filenameTo, uris.mkString("\n")) match
                 case Success(_) => println("Ключи-ссылки записаны.")

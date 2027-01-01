@@ -12,3 +12,6 @@ chmod +x install-server-rocky.sh
 ./install-server-rocky.sh
 ```
 
+### Поддержать
+
+[Поддерюать, предложить, задать вопрос](Donations.md)
